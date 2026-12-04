@@ -17,6 +17,7 @@ xcrun swiftc \
   -target arm64-apple-macos14.0 \
   -sdk "$(xcrun --sdk macosx --show-sdk-path)" \
   -framework AppKit -framework SwiftUI -framework AVFoundation -framework Security \
+  -framework CoreAudio -framework UserNotifications \
   -o "$APP/Contents/MacOS/Scribe" \
   "$ROOT"/Sources/*.swift
 

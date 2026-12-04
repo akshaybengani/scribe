@@ -104,10 +104,11 @@ Release key: **0.1** is built in the repo. **Next** is committed. **Later** is p
 | US-24 | The user sees speaker labels when a provider returns them, and nothing extra otherwise. | 0.1 | ElevenLabs and Gemini built, untested |
 | US-25 | The user picks a model from each provider's own list once a key exists, audio models first, with a Refresh models button. | 0.1 | Picker and Refresh on the record screen built, untested. Settings sheet and 24 hour refresh planned. |
 | US-26 | The user selects several recordings and exports everything: audio, every transcript as text, combined Markdown, and metadata JSON. | Next | Dialog and metadata JSON built, untested. Selecting several recordings doesn't open it yet. |
-| US-27 | The user works from the keyboard: Space, Cmd+N, Cmd+Shift+N, Cmd+, , Cmd+E, and Cmd+K, with no menu bar icon. | 0.1 | Built, untested |
+| US-27 | The user works from the keyboard: Space, Cmd+N, Cmd+Shift+N, Cmd+, , Cmd+E, and Cmd+K. A menu bar icon was added with meeting alerts (D-38). | 0.1 | Built, untested |
 | US-28 | The user deletes a recording after a confirmation, and its audio and transcripts go together. | 0.1 | Built, untested |
 | US-29 | The user writes meeting notes from a transcript with a local Ollama model, so private calls get notes without leaving the Mac. | 0.3 | Built, untested |
 | US-30 | The user writes meeting notes with Claude, after seeing that the transcript text (not audio) goes to Anthropic. | 0.3 | Built, untested |
+| US-32 | The user gets a notification to record when a Teams, Zoom, Google Meet or Slack meeting starts using the microphone, and is asked whether to stop when it ends. | 0.4 | Built, untested |
 | US-31 | The user adds project files (for example a repository) as context for the notes, linked to a library folder. | Next | Planned (phase 2) |
 
 ## 6. Scope by release
@@ -338,6 +339,7 @@ Oriserve ran at about 4 times real time on an M-series Mac with 16 GB: 2.5 minut
 | D-33 | The Caret wave logo is the app icon and appears in the app. | Decided by the owner. It replaces the first bars-and-lines mark. | 17 Nov 2026 |
 | D-34 | Sign with a stable local certificate called Scribe Local Signing. | macOS ties the microphone and screen recording grants to the signing requirement, and an ad-hoc signature changes on every build. | 17 Nov 2026 |
 | D-35 | Claude is used for text review only, never for audio. | It can't take audio (D-04), and audio never goes to Anthropic. | 17 Nov 2026 |
+| D-38 | Meeting alerts watch which apps use the microphone through Core Audio's process list, not a browser extension, calendar, window titles or Teams logs. Scribe keeps running in the menu bar when its window closes. It asks before recording and before stopping, and never does either on its own. | Decided by the owner. The process list covers the Teams app and browser calls alike, needs no permission, and does not break when Teams changes its pages. An extension would miss the Teams desktop app. | 4 Dec 2026 |
 | D-37 | Scribe writes meeting notes from a transcript, with a local Ollama model (the default, nothing leaves the Mac) or Claude through Claude Code on the user's subscription, with no API key (transcript text only, confirmed each time). Notes are English, one set per recording, and regenerating replaces them. Project context, long-call splitting for local models, and Claude exploring code come in later phases. | Decided by the owner. Notes inside the app save a round trip and keep them with the call. It replaces D-18 and the notes non-goal. | 20 Nov 2026 |
 | D-36 | The PRD and SRS live in the repository `docs/` folder. | Decided by the owner. | 17 Nov 2026 |
 

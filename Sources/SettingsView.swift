@@ -1,18 +1,20 @@
 import SwiftUI
 import AppKit
+import UserNotifications
 
 /// Settings as pages: an overview of the four providers, one page per provider, output, and storage.
 struct SettingsView: View {
     @EnvironmentObject var settings: AppSettings
     @EnvironmentObject var ui: UIState
 
-    private enum Top: Hashable { case models, output, notes, appearance, claudeCode, storage }
+    private enum Top: Hashable { case models, output, notes, meetings, appearance, claudeCode, storage }
 
     private var top: Top {
         switch ui.settingsPage {
         case .models, .local, .cloud: return .models
         case .output: return .output
         case .notes: return .notes
+        case .meetings: return .meetings
         case .appearance: return .appearance
         case .claudeCode: return .claudeCode
         case .storage: return .storage
@@ -31,6 +33,7 @@ struct SettingsView: View {
                     navItem("AI Models", "cpu", on: top == .models) { ui.settingsPage = .models }
                     navItem("Output", "doc.text", on: top == .output) { ui.settingsPage = .output }
                     navItem("Meeting notes", "list.bullet.rectangle", on: top == .notes) { ui.settingsPage = .notes }
+                    navItem("Meeting alerts", "bell", on: top == .meetings) { ui.settingsPage = .meetings }
                     navItem("Appearance", "circle.lefthalf.filled", on: top == .appearance) { ui.settingsPage = .appearance }
                     navItem("Claude Code", "terminal", on: top == .claudeCode) { ui.settingsPage = .claudeCode }
                     navItem("Storage and privacy", "lock.shield", on: top == .storage) { ui.settingsPage = .storage }
@@ -55,6 +58,7 @@ struct SettingsView: View {
         case .cloud(let k): CloudProviderPage(kind: k).id(k)
         case .output: OutputPage()
         case .notes: NotesSettingsPage()
+        case .meetings: MeetingAlertsPage()
         case .appearance: AppearancePage()
         case .claudeCode: ClaudeCodePage()
         case .storage: StoragePage()
@@ -463,6 +467,70 @@ private struct AppearancePage: View {
             .card(padding: 20)
         }
         .onChange(of: theme) { _, new in new.apply() }
+    }
+}
+
+// MARK: - Meeting alerts
+
+private struct MeetingAlertsPage: View {
+    @EnvironmentObject var settings: AppSettings
+    @EnvironmentObject var watcher: MeetingWatcher
+    @EnvironmentObject var notifier: MeetingNotifierBox
+    @State private var permission: UNAuthorizationStatus = .notDetermined
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                PageTitle(title: "Meeting alerts")
+                Text("When a meeting app starts using the microphone, Scribe asks whether to record. When the meeting ends, it asks whether to stop. It never starts or stops on its own.")
+                    .font(GFont.ui(14)).foregroundStyle(G.text2).fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.bottom, 4)
+            VStack(alignment: .leading, spacing: 14) {
+                checkRow(isOn: $settings.meetingAlerts, title: "Notify me when a meeting starts",
+                         text: "Scribe keeps running in the menu bar when you close its window, so it can notice meetings. Quit it from the menu bar icon.")
+                if permission == .denied {
+                    HStack(spacing: 10) {
+                        Text("Notifications for Scribe are off in System Settings, so no alert can show.")
+                            .font(GFont.ui(12, .semibold)).foregroundStyle(G.warnIcon)
+                        Button("Open Notifications") {
+                            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension")!)
+                        }
+                        .buttonStyle(.g(.secondary, height: 28))
+                    }
+                }
+            }
+            .card(padding: 20)
+            VStack(alignment: .leading, spacing: 14) {
+                SectionLabel("Apps to watch")
+                ForEach(MeetingApp.allCases) { app in
+                    checkRow(isOn: Binding(get: { settings.watches(app) }, set: { settings.setWatches(app, $0) }),
+                             title: app.title + (watcher.active.contains(app) ? "  · using the microphone now" : ""),
+                             text: app.detail)
+                }
+            }
+            .card(padding: 20)
+            .disabled(!settings.meetingAlerts)
+            .opacity(settings.meetingAlerts ? 1 : 0.5)
+            Text("Scribe reads only which apps are using an audio input, which macOS shares without any permission. It does not listen to the meeting until you choose Record.")
+                .font(GFont.ui(12)).foregroundStyle(G.text3).fixedSize(horizontal: false, vertical: true)
+        }
+        .task(id: settings.meetingAlerts) {
+            if settings.meetingAlerts { _ = await notifier.notifier.requestPermission() }
+            permission = await notifier.notifier.authorizationStatus()
+        }
+    }
+
+    private func checkRow(isOn: Binding<Bool>, title: String, text: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            GCheckbox(isOn: isOn).padding(.top, 1)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(GFont.ui(14, .semibold))
+                Text(text).font(GFont.ui(12)).foregroundStyle(G.text2).lineSpacing(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .onTapGesture { isOn.wrappedValue.toggle() }
+        }
     }
 }
 

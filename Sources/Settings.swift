@@ -134,6 +134,15 @@ final class AppSettings: ObservableObject {
     @Published var notesClaudeModel: String { didSet { d.set(notesClaudeModel, forKey: "notesClaudeModel") } }
     @Published var notesTemplate: String { didSet { d.set(notesTemplate, forKey: "notesTemplate") } }
 
+    /// Notify when a watched meeting app starts using the microphone. On by default.
+    @Published var meetingAlerts: Bool { didSet { d.set(meetingAlerts, forKey: "meetingAlerts") } }
+    /// Which meeting apps to watch (MeetingApp raw values). All four by default.
+    @Published var meetingAppsRaw: [String] { didSet { d.set(meetingAppsRaw, forKey: "meetingApps") } }
+    func watches(_ app: MeetingApp) -> Bool { meetingAppsRaw.contains(app.rawValue) }
+    func setWatches(_ app: MeetingApp, _ on: Bool) {
+        if on { if !watches(app) { meetingAppsRaw.append(app.rawValue) } } else { meetingAppsRaw.removeAll { $0 == app.rawValue } }
+    }
+
     @Published var primary: ProviderKind { didSet { d.set(primary.rawValue, forKey: "primary") } }
     @Published var captureSystemAudio: Bool { didSet { d.set(captureSystemAudio, forKey: "captureSystemAudio") } }
     /// Off records computer audio only (for example a webinar). On by default.
@@ -209,6 +218,8 @@ final class AppSettings: ObservableObject {
         Self.migrateModelDefaults(defaults)
         primary = ProviderKind(rawValue: d.string(forKey: "primary") ?? "") ?? .local
         notesEngineRaw = d.string(forKey: "notesEngine") ?? NotesEngineKind.ollama.rawValue
+        meetingAlerts = d.object(forKey: "meetingAlerts") as? Bool ?? true
+        meetingAppsRaw = d.stringArray(forKey: "meetingApps") ?? MeetingApp.allCases.map(\.rawValue)
         ollamaURL = d.string(forKey: "ollamaURL") ?? Self.defaultOllamaURL
         ollamaModel = d.string(forKey: "ollamaModel") ?? ""
         notesClaudeModel = d.string(forKey: "notesClaudeModel") ?? Self.defaultNotesClaudeModel

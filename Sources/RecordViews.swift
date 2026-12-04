@@ -603,34 +603,12 @@ struct RecordView: View {
 
     private func toggleRecording() {
         notice = nil
-        if recorder.isRecording {
-            let sources = sourcesLine
-            Task {
-                let duration = await recorder.stop()
-                guard let p = ui.pending else { return }
-                ui.pending = nil
-                let title = "Recording " + Date().formatted(date: .abbreviated, time: .shortened)
-                let rec = store.create(id: p.id, title: title, audioFile: p.url.lastPathComponent, duration: duration,
-                                       language: settings.callLanguage, folderID: ui.folder)
-                let kind = settings.primary
-                // Do not transcribe yet: during a call people often do not know which language is being
-                // used, so the next screen asks, and transcription starts only when they confirm.
-                ui.justSaved = SavedRecording(id: rec.id, provider: kind,
-                                              sources: sources)
-            }
-        } else {
-            ui.justSaved = nil
-            let id = UUID().uuidString
-            let url = store.newAudioURL(id: id, ext: "m4a")
-            ui.pending = PendingRecording(id: id, url: url)
-            Task {
-                if await recorder.start(to: url, withMic: settings.captureMicrophone,
-                                        withSystemAudio: settings.captureSystemAudio,
-                                        echoCancel: settings.echoCancellation) == false {
-                    ui.pending = nil
-                    store.delete(id)
-                    if !recorder.micDenied && !recorder.screenDenied && recorder.errorMessage == nil { notice = "Could not start recording." }
-                }
+        Task {
+            if recorder.isRecording {
+                await RecordingFlow.stop(recorder: recorder, store: store, settings: settings, ui: ui)
+            } else if let problem = await RecordingFlow.start(recorder: recorder, store: store, settings: settings, ui: ui),
+                      !problem.isEmpty, recorder.errorMessage == nil {
+                notice = problem
             }
         }
     }

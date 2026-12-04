@@ -1,8 +1,9 @@
 import AppKit
+import Combine
 import SwiftUI
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
     private var window: NSWindow!
     private let store = RecordingStore()
     private let settings = AppSettings()
@@ -10,6 +11,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var jobs = JobRunner(store: store, settings: settings)
     private lazy var search = SearchModel(store: store)
     private lazy var notes = NotesRunner(store: store, settings: settings)
+    private let recorder = Recorder()
+    private let notifier = MeetingNotifier()
+    private lazy var watcher = MeetingWatcher(settings: settings, recorder: recorder, notifier: notifier)
+    private var statusItem: NSStatusItem!
+    private var watch: Set<AnyCancellable> = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Inter and JetBrains Mono live in Contents/Resources/Fonts. Register them before the first view exists.
@@ -24,6 +30,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .environmentObject(ui)
             .environmentObject(search)
             .environmentObject(notes)
+            .environmentObject(recorder)
+            .environmentObject(watcher)
+            .environmentObject(MeetingNotifierBox(notifier))
 
         window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1180, height: 760),
@@ -39,23 +48,123 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.isReleasedWhenClosed = false
         if !window.setFrameUsingName("ScribeWindow") { window.center() }
         window.setFrameAutosaveName("ScribeWindow")
+        window.delegate = self
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+
+        buildStatusItem()
+        notifier.setUp()
+        notifier.onRecord = { [weak self] in self?.recordFromAlert() }
+        notifier.onStop = { [weak self] in self?.stopFromAlert() }
+        notifier.onOpen = { [weak self] in self?.showWindow(record: true) }
+        watcher.start()
+        // The menu bar icon turns red while recording.
+        recorder.$isRecording.receive(on: RunLoop.main).sink { [weak self] _ in
+            DispatchQueue.main.async { self?.updateStatusIcon() }
+        }.store(in: &watch)
+        recorder.$isPaused.receive(on: RunLoop.main).sink { [weak self] _ in
+            DispatchQueue.main.async { self?.updateStatusIcon() }
+        }.store(in: &watch)
     }
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    /// Closing the window keeps Scribe running in the menu bar, so it can notice meetings.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        showWindow(record: false)
         return true
     }
 
+    func windowWillClose(_ notification: Notification) {
+        // No Dock icon while only the menu bar icon is left.
+        NSApp.setActivationPolicy(.accessory)
+    }
+
+    private func showWindow(record: Bool) {
+        NSApp.setActivationPolicy(.regular)
+        if record { ui.goRecordKeepingSaved() }
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    // MARK: Meeting alerts
+
+    private func recordFromAlert() {
+        Task {
+            if let problem = await RecordingFlow.start(recorder: recorder, store: store, settings: settings, ui: ui) {
+                // Could not start (permission, no source): show why on the Record screen.
+                showWindow(record: true)
+                if !problem.isEmpty { ui.toast(problem) }
+            }
+        }
+    }
+
+    private func stopFromAlert() {
+        Task {
+            await RecordingFlow.stop(recorder: recorder, store: store, settings: settings, ui: ui)
+            // The saved screen asks for the call language before transcribing.
+            showWindow(record: true)
+        }
+    }
+
+    // MARK: Menu bar
+
+    private func buildStatusItem() {
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        let menu = NSMenu()
+        menu.delegate = self
+        statusItem.menu = menu
+        updateStatusIcon()
+    }
+
+    private func updateStatusIcon() {
+        guard let button = statusItem?.button else { return }
+        let recording = recorder.isRecording && !recorder.isPaused
+        let image = NSImage(systemSymbolName: recording ? "record.circle.fill" : "waveform",
+                            accessibilityDescription: recording ? "Scribe, recording" : "Scribe")
+        if recording {
+            let config = NSImage.SymbolConfiguration(paletteColors: [.systemRed])
+            button.image = image?.withSymbolConfiguration(config)
+            button.image?.isTemplate = false
+        } else {
+            image?.isTemplate = true
+            button.image = image
+        }
+        button.toolTip = recorder.isRecording ? (recorder.isPaused ? "Scribe: paused" : "Scribe: recording") : "Scribe"
+    }
+
+    /// Rebuilt each time it opens, so it always shows the current state.
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        if recorder.isRecording {
+            let state = NSMenuItem(title: (recorder.isPaused ? "Paused " : "Recording ") + formatTime(recorder.elapsed), action: nil, keyEquivalent: "")
+            state.isEnabled = false
+            menu.addItem(state)
+            menu.addItem(item(recorder.isPaused ? "Resume" : "Pause", #selector(menuPause), "", []))
+            menu.addItem(item("Stop Recording", #selector(menuStop), "", []))
+        } else {
+            menu.addItem(item("Start Recording", #selector(menuRecord), "", []))
+        }
+        menu.addItem(.separator())
+        menu.addItem(item("Open Scribe", #selector(menuOpen), "", []))
+        let alerts = item("Meeting Alerts", #selector(menuToggleAlerts), "", [])
+        alerts.state = settings.meetingAlerts ? .on : .off
+        menu.addItem(alerts)
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Quit Scribe", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+    }
+
+    @objc private func menuRecord() { recordFromAlert() }
+    @objc private func menuStop() { stopFromAlert() }
+    @objc private func menuPause() { recorder.togglePause() }
+    @objc private func menuOpen() { showWindow(record: false) }
+    @objc private func menuToggleAlerts() { settings.meetingAlerts.toggle() }
+
     // MARK: Menu actions
 
-    @objc private func newRecording() { ui.goRecord() }
+    @objc private func newRecording() { showWindow(record: false); ui.goRecord() }
     @objc private func newFolder() { ui.modal = .newFolder(parent: ui.folder) }
-    @objc private func openSettings() { ui.openSettings() }
+    @objc private func openSettings() { showWindow(record: false); ui.openSettings() }
     @objc private func exportTranscript() { ui.exportHandler?() }
     @objc private func openSearch() { ui.focusSearch() }
     @objc private func findInTranscript() { ui.findToken += 1 }

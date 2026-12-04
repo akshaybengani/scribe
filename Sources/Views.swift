@@ -9,7 +9,7 @@ import UniformTypeIdentifiers
 enum AppSection { case record, library, importAudio, settings, setup }
 
 enum SettingsPage: Hashable {
-    case models, local, cloud(ProviderKind), output, notes, appearance, claudeCode, storage
+    case models, local, cloud(ProviderKind), output, notes, meetings, appearance, claudeCode, storage
 }
 
 enum AppModal: Identifiable {
@@ -87,6 +87,8 @@ final class UIState: ObservableObject {
     func focusSearch() { searchFocusToken += 1 }
 
     func goRecord() { selection = nil; justSaved = nil; section = .record }
+    /// The Record screen as it is, keeping a just-saved recording's "which language?" step.
+    func goRecordKeepingSaved() { selection = nil; section = .record }
 
     func goLibrary(folder: String?) {
         self.folder = folder
@@ -156,7 +158,7 @@ struct ContentView: View {
     @EnvironmentObject var jobs: JobRunner
     @EnvironmentObject var ui: UIState
     @EnvironmentObject var search: SearchModel
-    @StateObject private var recorder = Recorder()
+    @EnvironmentObject var recorder: Recorder
     @StateObject private var network = NetworkStatus()
 
     /// Shown on top of the main area whenever a cloud model is chosen or a cloud job is running.

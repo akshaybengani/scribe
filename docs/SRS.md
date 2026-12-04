@@ -377,6 +377,18 @@ The UI is native SwiftUI in the Graphite design (`Sources/Theme.swift`, tokens f
 | FR-NOT-12 | Project files as context, linked to a library folder, with ignore rules and a secrets filter. | Planned (phase 2) |
 | FR-NOT-13 | Long calls on local models shall be summarised in parts and combined. | Planned (phase 3) |
 
+#### 3.2.17 Meeting alerts (FR-MTG)
+
+| ID | Requirement | Status |
+|---|---|---|
+| FR-MTG-01 | Scribe shall check every 2 seconds which processes use an audio input, through Core Audio's process list (`kAudioHardwarePropertyProcessObjectList`, macOS 14.2 or later), and match them by bundle ID to Microsoft Teams, Zoom, Google Meet (Chrome, Safari, Edge, Arc, Brave, Firefox) and Slack. | Built, untested |
+| FR-MTG-02 | When a watched app has used the microphone for 3 seconds and Scribe isn't recording, Scribe shall post one notification, "<App> meeting started. Record this meeting with Scribe?", with Record and Not now. It shall not post again for that app until the app has let go of the microphone for 10 seconds. | Built, untested |
+| FR-MTG-03 | Record, or clicking the notification, shall start a recording with the current source settings, without bringing the window forward. If it can't start, the window shall open and say why. | Built, untested |
+| FR-MTG-04 | While recording, when every watched app seen during the recording has let go of the microphone for 10 seconds, Scribe shall post one notification asking whether to stop, with Stop recording and Keep recording. It shall never stop on its own. Stop recording shall save the recording and open the window on the saved screen. | Built, untested |
+| FR-MTG-05 | Settings > Meeting alerts shall turn alerts on or off (on by default), choose the apps to watch (all four by default), show which app is using the microphone now, and say when notifications are off in System Settings. | Built, untested |
+| FR-MTG-06 | Closing the window shall keep Scribe running with a menu bar icon and no Dock icon. The icon shall turn red while recording, and its menu shall offer Start, Pause or Resume, Stop, Open Scribe, Meeting Alerts, and Quit. | Built, untested |
+| FR-MTG-07 | Scribe shall open at login when the user turns that on. | Planned |
+
 ### 3.3 Non-functional requirements
 
 #### 3.3.1 Privacy (NFR-PRV)
@@ -641,6 +653,7 @@ Errors are held in memory per recording and engine. They clear on the next start
 | FR-PLY-01, FR-PLY-02 | `Sources/Audio.swift` (`Player`); `Sources/DetailView.swift` (`PlayerBar`) | Not exercised |
 | FR-OPN-01 to FR-OPN-06 | `Sources/Dialogs.swift` (`CloudConfirmDialog`); `Sources/DetailView.swift` (`OpinionList`); `Sources/Providers.swift`; `Sources/Model.swift` | Claude request not sent |
 | FR-OPN-07 | None | Proposed in design, not built |
+| FR-MTG-01 to FR-MTG-06 | `Sources/Meetings.swift`; `Sources/main.swift`; `Sources/SettingsView.swift`; `Sources/RecordViews.swift` | Detection run against live Teams use; notifications not yet checked in the app |
 | FR-OPN-09 | `Sources/Providers.swift` (`ClaudeCodeReviewer`); `Sources/Notes.swift` (`ClaudeCode`); `Sources/SettingsView.swift` | Live run on a made-up sample through the app code; not yet from the app |
 | FR-CLD-01, FR-CLD-02 | `Sources/Views.swift` (`ContentView`); `Sources/RecordViews.swift`; `Sources/Theme.swift` (`WarningBanner`) | Not exercised with a live cloud job |
 | FR-CLD-03, NFR-PRV-05 | None (see KG-01) | Planned |
@@ -690,15 +703,16 @@ Errors are held in memory per recording and engine. They clear on the next start
 | FR-APP appearance and shortcuts | 6 | 0 | 6 | 0 |
 | FR-ERR errors | 6 | 0 | 5 | 1 |
 | FR-NOT meeting notes | 13 | 0 | 11 | 2 |
+| FR-MTG meeting alerts | 7 | 0 | 6 | 1 |
 | NFR-PRV privacy | 9 | 1 | 7 | 1 |
 | NFR-PRF performance | 7 | 3 | 1 | 3 |
 | NFR-REL reliability | 7 | 1 | 4 | 2 |
 | NFR-USA usability | 6 | 0 | 6 | 0 |
 | NFR-ACC accessibility | 5 | 0 | 2 | 3 |
 | NFR-SEC security of keys | 5 | 0 | 4 | 1 |
-| Total | 195 | 15 | 159 | 21 |
+| Total | 202 | 15 | 165 | 22 |
 
-The 11 design constraints (CON) carry no status because they describe the build, not behaviour. Of the 195 requirements, 15 are verified, 159 are built but untested, and 21 are planned.
+The 11 design constraints (CON) carry no status because they describe the build, not behaviour. Of the 202 requirements, 15 are verified, 165 are built but untested, and 22 are planned.
 
 ### 6.3 Evidence from the build sessions
 
@@ -753,6 +767,7 @@ UI snapshots show that screens render. They aren't counted as verification of an
 
 | Date | Version | Change |
 |---|---|---|
+| 4 Dec 2026 | 0.4 | Added FR-MTG (meeting alerts, FR-MTG-01 to FR-MTG-07) after D-38. Totals are 202: 15 verified, 165 built but untested, 22 planned. |
 | 20 Nov 2026 | 0.3 | Added FR-NOT (meeting notes, FR-NOT-01 to FR-NOT-13) after D-37 reversed the notes non-goal. Changed NFR-PRV-01 (local notes talk to Ollama on this Mac only) and NFR-PRV-04 (Claude meeting notes). Added FR-OPN-09 (Claude Code review on the subscription) and moved FR-NOT-05 to Claude Code. Totals are 195: 15 verified, 159 built but untested, 21 planned. Other changes since 0.2 (echo cancellation, computer-audio-only recording, the local job queue, the transcript fixes, Appearance, scribe-mcp) are in the README and git history and still need their own requirements. |
 | 17 Nov 2026 | 0.2 | New scope. Added groups FR-PRG (progress), FR-SPK (speaker labels), FR-MDL (model lists), FR-SCH (search), and FR-APP (shortcuts, branding, signing, fonts). Added FR-TRN-19 to FR-TRN-23, FR-SPK-06, FR-SPK-07, FR-SCH-08, FR-EXP-08 to FR-EXP-11, EXT-11, EXT-12, NFR-PRV-09, NFR-PRF-07, NFR-REL-07, and CON-09 to CON-11. Replaced FR-FLD-15 (search) with FR-SCH and FR-OPN-08 (command palette) with the search bar and Cmd+K. Closed KG-04. Changed FR-TRN-05 and the English default to large-v3-turbo (5-bit), FR-TRN-09 (diarization on by default), FR-FLD-13 and FR-FLD-14 (delete with confirmation), FR-SET-09 (Graphite built, follows system appearance), and the default models (`gemini-3.5-transcribe`, `scribe_v2`). Moved EXT-01, FR-TRN-03, FR-TRN-04, FR-TRN-05, and NFR-USA-03 from Verified to Built, untested because the code changed after they were checked. Added KG-18 to KG-23. The source was changing while this was written, so each status reflects the files on 17 Nov 2026 and needs a re-check after the next build. |
 | 16 Nov 2026 | 0.1 | First version, from the code in the repository. |
